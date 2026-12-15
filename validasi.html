@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Validasi Dokumen BK</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:16px;background:#f1f4f9;color:#1c2430;font:15px/1.45 system-ui,Arial,sans-serif}
+main{max-width:440px;margin:0 auto}h1{font-size:18px;text-align:center;margin:4px 0 2px}.sk{text-align:center;color:#5b6675;margin:0 0 14px}
+.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px #0002}
+.st{border-radius:10px;padding:12px;text-align:center;font-weight:700;font-size:17px;margin-bottom:12px}
+.ok{background:#e3f6e8;color:#14692c}.no{background:#fdeaea;color:#a11d1d}.tunggu{background:#eef1f6;color:#444}
+.st small{display:block;font-weight:400;font-size:13px;margin-top:3px}
+dl{margin:0}dt{font-size:12px;color:#6b7585}dd{margin:0 0 9px;font-weight:600}
+form{display:flex;gap:8px}input{flex:1;min-width:0;padding:10px;border:1px solid #c5ccd8;border-radius:8px;font:inherit}
+button{padding:10px 16px;border:0;border-radius:8px;background:#1a73e8;color:#fff;font:inherit;font-weight:600}
+label{display:block;font-weight:600;margin-bottom:6px}#hasilSiswa{margin-top:10px}
+</style></head><body><main>
+<h1>Validasi Dokumen Bimbingan Konseling</h1><p class="sk">SMAN 1 Klirong</p>
+<div class="card"><div id="status" class="st tunggu" role="status">Memeriksa…</div><dl id="info"></dl></div>
+<div class="card" id="kartuSiswa" hidden><label for="nis">Cocokkan data seorang siswa</label>
+<form id="fNis"><input id="nis" inputmode="numeric" placeholder="Ketik NIS di lembar cetak" required><button>Cek</button></form><div id="hasilSiswa"></div></div>
+<div class="card"><label for="kode">Periksa kode lain</label>
+<form id="fKode"><input id="kode" placeholder="BK-XXXXXXXXXX" autocapitalize="characters" required><button>Periksa</button></form></div>
+</main>
+<script>
+(function(){
+var URL_DB="https://venqqfuaqtrzvdoshvln.supabase.co",KUNCI="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZlbnFxZnVhcXRyenZkb3NodmxuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE0MDQ2ODMsImV4cCI6MjEwNjk4MDY4M30.1gVFCGvN9w_y2iy4gb8K1vwF3PLTcHUUdVynwfOqrv8",kode="",urut=0;
+function $(i){return document.getElementById(i)}
+function status(kelas,judul,ket){var e=$("status");e.className="st "+kelas;e.textContent=judul;if(ket){var s=document.createElement("small");s.textContent=ket;e.appendChild(s)}}
+function daftar(el,isi){el.textContent="";isi.forEach(function(x){var t=document.createElement("dt"),d=document.createElement("dd");t.textContent=x[0];d.textContent=x[1];el.append(t,d)})}
+function tanggal(v,jam){var o={day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Jakarta"};if(jam){o.hour="2-digit";o.minute="2-digit"}return new Date(jam?v:v+"T12:00:00+07:00").toLocaleDateString("id-ID",o)+(jam?" WIB":"")}
+function tanya(nis){return fetch(URL_DB+"/rest/v1/rpc/bk_validasi_cek",{method:"POST",cache:"no-store",headers:{apikey:KUNCI,Authorization:"Bearer "+KUNCI,"Content-Type":"application/json"},body:JSON.stringify({p_kode:kode,p_nis:nis})}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})}
+function periksa(){
+  var n=++urut;kode=decodeURIComponent(location.hash.slice(1)).trim().toUpperCase();
+  $("info").textContent="";$("hasilSiswa").textContent="";$("nis").value="";$("kartuSiswa").hidden=true;
+  if(!kode)return status("tunggu","Masukkan kode dokumen","Atau pindai QR pada lembar cetak.");
+  $("kode").value=kode;status("tunggu","Memeriksa…");
+  tanya(null).then(function(d){
+    if(n!==urut)return;
+    if(d.status==="dibatalkan")return status("no","✖ DOKUMEN DIBATALKAN","Pengesahan "+kode+" sudah tidak berlaku.");
+    if(d.status!=="sah")return status("no","✖ TIDAK TERDAFTAR","Kode "+kode+" tidak ada di data sekolah. Jangan anggap dokumen ini sah.");
+    status("ok","✔ DOKUMEN SAH","Terdaftar di data Bimbingan Konseling. Cocokkan isinya dengan lembar cetak.");
+    daftar($("info"),[["Kode",d.kode],["Dokumen",d.judul],["Periode / Kelas",d.periode],["Disahkan oleh (Guru BK)",d.guru_nama+(d.guru_nip?" — NIP. "+d.guru_nip:"")],["Tanggal pengesahan",tanggal(d.tgl_pengesahan)],["Dicetak pada",tanggal(d.dibuat_pada,true)],["Jumlah siswa",d.jumlah_siswa],["Total Sakit / Izin / Alpa",d.sakit+" / "+d.izin+" / "+d.alpa]]);
+    $("kartuSiswa").hidden=false;
+  }).catch(function(){if(n===urut)status("no","Belum bisa diperiksa","Cek koneksi internet lalu muat ulang halaman. Ini bukan berarti dokumen palsu.")});
+}
+$("fKode").onsubmit=function(e){e.preventDefault();var k=$("kode").value.trim().toUpperCase();if(location.hash==="#"+k)periksa();else location.hash=k};
+$("fNis").onsubmit=function(e){e.preventDefault();var el=$("hasilSiswa"),n=urut,nis=$("nis").value;el.textContent="Memeriksa…";
+  tanya(nis).then(function(d){if(n!==urut)return;var s=d.siswa;if(!s){el.textContent="NIS "+nis+" tidak ada di dokumen ini.";return}
+    var l=document.createElement("dl");daftar(l,[["Nama",s.nama],["Kelas",s.kelas],["Sakit / Izin / Alpa",s.sakit+" / "+s.izin+" / "+s.alpa]]);el.textContent="";el.appendChild(l)}).catch(function(){if(n===urut)el.textContent="Gagal memeriksa. Coba lagi."})};
+window.addEventListener("hashchange",periksa);periksa();
+})();
+</script></body></html>
